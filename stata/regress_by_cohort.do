@@ -22,7 +22,7 @@ foreach i in `cohorts' {
     quietly count if cohort==`i' & tokenized_d16==1
     local n = r(N)
     if `n' <= 10 continue
-    quietly count if cohort==`i' & tokenized_d16==1
+    quietly count if cohort==`i' & nontokenized_d16==1
     local m = r(N)
 
     dis _n
