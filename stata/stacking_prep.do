@@ -4,8 +4,8 @@
 
 clear
 
-// Args: root_path input_dta output_dta target_vars  treatment_date_var window_start window_end
-args project_root input_file output_file target_vars treated_date_var w1 w2
+// Args: root_path input_dta output_dta target_varlist  treatment_date_var window_start window_end
+args project_root input_file output_file target_varlist treated_date_var w1 w2
 
 if "`project_root'" != "" {
     cd "`project_root'"
@@ -14,22 +14,19 @@ if "`project_root'" != "" {
 
 
 
-
-
 /*----------------------------------Part 2: Data Loading & Cleaning----------------------------------*/
-
 
 use "`input_file'", clear
 
-if "`target_vars'" == "all" {
+if "`target_varlist'" == "all" {
     ds, has(type numeric)
-    local target_vars `r(varlist)'
+    local target_varlist `r(varlist)'
 }
 
 
 // convert str variable to 
-local date_vars date deploy_date_rbh deploy_date_ondo block_date_rbh mint_date_xst
-foreach v of local date_vars {
+local date_varlist date deploy_date_rbh deploy_date_ondo block_date_rbh mint_date_xst
+foreach v of local date_varlist {
     rename `v' str_`v'
     gen `v' = date(str_`v',"YMD")
     format `v' %td
@@ -49,7 +46,7 @@ drop if days_gap > 0
 bysort tic: egen treated_day = mean(cond(`treated_date_var' == date, day, .))
 
 
-keep `target_vars' `date_vars' day treated_day tic
+keep `target_varlist' `date_varlist' day treated_day tic
 
 tempfile base_data
 save "`base_data'"
@@ -130,5 +127,3 @@ egen tic_num = group(tic)
 
 display "Saving: `output_file'"
 save "`output_file'", replace
-
-
