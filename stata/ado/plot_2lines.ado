@@ -6,9 +6,9 @@ program define plot_2lines
     // Options: fe() and cluster() allow usage in different regression contexts
 
     // title: title of the plot
-    // uid: plot ID
+    // plotname: name("`plotname'", replace)
     syntax [if], y_var(varname) w1(int) w2(int) ///
-                 title(string) uid(string) ///
+                 title(string) plotname(string) ///
                  [fe(string) cluster(string) noLEGEND]
 
     // Set defaults if options are missing
@@ -71,7 +71,7 @@ program define plot_2lines
                (line y0 x, color(red) mcolor(red) msymbol(O) msize(medium)), ///
                xtitle("Event Day") ytitle("`y_var'") ///
                xlabel(-`w1' (1) `w2', labsize(tiny)) ///
-               title("`title'") name("plot`uid'_2lines", replace) ///
+               title("`title'") name("`plotname'", replace) ///
                `leg_cmd'
     restore
 end
