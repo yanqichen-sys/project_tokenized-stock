@@ -3,8 +3,11 @@
 set -e
 source venv/Scripts/activate
 
-### Collect Data:
+stata() {
+    "/c/Program Files/StataNow19/StataMP-64.exe" "$@"
+}
 
+echo "--------------------------Collect Data--------------------------"
 ## Fetch via api from https://dune.com/growthepie/robinhood-stock
 # contains: (robinhood) contract_address - tic - block_time_utc
 python "src/dune_query.py" \
@@ -25,7 +28,9 @@ python "src/dune_query.py" \
     --output "data/raw/ondo_tic_address.csv"
 
 
-### Clean Data:
+
+
+eco "--------------------------Clean Data--------------------------"
 
 # check trading days; generate day index for each trading day
 # convert: block_time_utc -> block_time_et -> block_date
@@ -62,8 +67,7 @@ python "src/xstock_mint_merge.py" \
 
 
 
-### Analyze:
-
+echo "--------------------------Stack--------------------------"
 ## import csv 
 # convert .csv to .dta format for faster loading
 # Args: 1=root_path 2=input_csv 3=output_dta 
@@ -72,57 +76,69 @@ stata //e do "stata/csv_importer.do" \
     "data/cleaned/taq_rbh_ondo_xst.csv" \
     "data/cleaned/taq_rbh_ondo_xst.dta"
 
-## Stack sample centering around deployment date
-# `1'= project_root (".") `2' = input, `3'= output (sample stacked), `4'= centered treatment, `5'=w1, `6'=w2
-# event window = [-w1, w2]
-stata //e do "stata/stacking_prep.do" \
-    "." \
-    "data/cleaned/taq_rbh_bd_dd.dta" \
-    "data/cleaned/stacked_rbh_deployment_15_15.dta" \
-    "deploy_date" \
-    15 15
-
-## Perform stacked DID around deployment date:
-# `1'= project_root (".") `2' = input, `3'= output file path, `4'= centered treatment, `5'=w1, `6'=w2
-stata //e do "stata/stacked_DID_analysis.do" \
-    "." \
-    "data/cleaned/stacked_rbh_deployment_15_15.dta" \
-    "results/stacked_robinhood" \
-    "deploy_date" \
-    15 15
-
-
-## Regress by cohort (to check the results of stacked DID)
-# `1'= project_root (".") `2' = input, `3'= output file path, `4'= centered treatment, `5'=w1, `6'=w2
-stata //e do "stata/regress_by_cohort.do" \
-    "." \
-    "data/cleaned/stacked_rbh_deployment_15_15.dta" \
-    "results/stacked_robinhood" \
-    "deploy_date" \
-    15 15 \
-    "quotedspread_w"
-
-
-
-
 ## Stack sample centering around block date
 # event window = [-w1, w2]
-# `1'= project_root `2' = input, `3'= output (sample stacked), `4'= centered treatment, `5'=w1, `6'=w2
+# Args: root_path input_dta output_dta target_varlist  treatment_date_var window_start window_end
+echo "robinhod:"
 stata //e do "stata/stacking_prep.do" \
     "." \
-    "data/cleaned/taq_rbh_bd_dd.dta" \
-    "data/cleaned/stacked_rbh_block_15_15.dta" \
-    "block_date" \
+    "data/cleaned/taq_rbh_ondo_xst.dta" \
+    "data/cleaned/stacked_deploy_rbh_15_15.dta" \
+    "all" \
+    "deploy_date_rbh" \
+    15 15
+
+echo "ondo:"
+stata //e "stata/stacking_prep.do" \
+    "." \
+    "data/cleaned/taq_rbh_ondo_xst.dta" \
+    "data/cleaned/stacked_deploy_ondo_15_15.dta" \
+    "all" \
+    "deploy_date_ondo" \
+    15 15
+
+echo "xstocks:"
+stata //e "stata/stacking_prep.do" \
+    "." \
+    "data/cleaned/taq_rbh_ondo_xst.dta" \
+    "data/cleaned/stacked_mint_xst_15_15.dta" \
+    "all" \
+    "mint_date_xst" \
     15 15
 
 
-## Perform stacked DID around block date:
-# `1'= project_root (".") `2' = input, `3'= output file path, `4'= centered treatment, `5'=w1, `6'=w2
+
+
+
+# (ONGOING):
+echo "--------------------------Analyze--------------------------"
+## Perform stacked DID analysis:
+# Args: project_root input_file output(results)_file_path target_varlist treated_date_var w1 w2
+echo "robinhod:"
 stata //e do "stata/stacked_DID_analysis.do" \
     "." \
-    "data/cleaned/stacked_rbh_block_15_15.dta" \
-    "results/stacked_robinhood" \
-    "block_date" \
+    "data/cleaned/stacked_deploy_rbh_15_15.dta" \
+    "results/stacked_deploy_rbh_15_15" \
+    "all" \
+    "deploy_date_rbh" \
     15 15
 
+echo "ondo:"
+stata //e do "stata/stacked_DID_analysis.do" \
+    "." \
+    "data/cleaned/stacked_deploy_ondo_15_15.dta" \
+    "results/stacked_deploy_ondo_15_15" \
+    "*realizedspread* *effectivespread*" \
+    "deploy_date_ondo" \
+    15 15
 
+echo "xstocks:"
+stata //e do "stata/stacked_DID_analysis.do" \
+    "." \
+    "data/cleaned/stacked_mint_xst_15_15.dta" \
+    "results/stacked_mint_xst_15_15" \
+    "all" \
+    "mint_date_xst" \
+    15 15
+
+# If anomalies appear in result, use "stata \\e regress_by_cohort.do ...." to identify the cause.
