@@ -114,23 +114,16 @@ stata //e "stata/stacking_prep.do" \
 echo "--------------------------Analyze--------------------------"
 ## Perform stacked DID analysis:
 # Args: project_root input_file output(results)_file_path target_varlist treated_date_var w1 w2
-echo "robinhod:"
+
 stata //e do "stata/stacked_DID_analysis.do" \
     "." \
     "data/cleaned/stacked_deploy_rbh_15_15.dta" \
-    "results/stacked_deploy_rbh_15_15" \
+    "results/stacked_deploy_rbh_15_15-lto" \
     "all" \
     "deploy_date_rbh" \
-    15 15
+    15 15 \
+    "True"
 
-echo "ondo:"
-stata //e do "stata/stacked_DID_analysis.do" \
-    "." \
-    "data/cleaned/stacked_deploy_ondo_15_15.dta" \
-    "results/stacked_deploy_ondo_15_15" \
-    "*realizedspread* *effectivespread*" \
-    "deploy_date_ondo" \
-    15 15
 
 echo "xstocks:"
 stata //e do "stata/stacked_DID_analysis.do" \
@@ -139,6 +132,26 @@ stata //e do "stata/stacked_DID_analysis.do" \
     "results/stacked_mint_xst_15_15" \
     "all" \
     "mint_date_xst" \
-    15 15
+    15 15 \
+    "False"
+
+echo "ondo:"
+stata //e do "stata/stacked_DID_analysis.do" \
+    "." \
+    "data/cleaned/stacked_deploy_ondo_15_15.dta" \
+    "results/stacked_deploy_ondo_15_15" \
+    "all" \
+    "deploy_date_ondo" \
+    15 15 \
+    "False"
+
+stata //e do "stata/stacked_DID_analysis.do" \
+    "." \
+    "data/cleaned/stacked_deploy_rbh_15_15.dta" \
+    "results/stacked_deploy_rbh_15_15" \
+    "all" \
+    "deploy_date_rbh" \
+    15 15 \
+    "False"
 
 # If anomalies appear in result, use "stata \\e regress_by_cohort.do ...." to identify the cause.
