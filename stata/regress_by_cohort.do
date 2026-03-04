@@ -32,7 +32,7 @@ foreach i in `cohorts' {
     reghdfe `regressor' tokenized_d* if cohort==`i', ///
         absorb(tic_num#cohort day#cohort) vce(cluster tic_num) nocons
         
-    quietly coefplot, keep(tokenized_d*) omit levels(95) ///
+    coefplot, keep(tokenized_d*) omit levels(95) ///
         xline(`xline') yline(0) vert recast(connected) ciopts(recast(rcap)) ///
         title("`i', `n'") name("plot`j'", replace) nodraw
         
@@ -42,9 +42,9 @@ foreach i in `cohorts' {
     // Define title here for flexibility
 
     // Call function "plot_2lines"
-    plot_2lines if cohort==`i', ///
+    coefplot_2lines if cohort==`i', ///
         y_var(`regressor') w1(`w1') w2(`w2') ///
-        title("`i', `n'") uid("`j'") nolegend
+        title("`i', `n'") plotname("plot`j'_2lines") nolegend
 
     local graphnames_2lines "`graphnames_2lines' plot`j'_2lines"
     local j = `j' + 1
