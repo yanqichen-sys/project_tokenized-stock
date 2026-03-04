@@ -120,7 +120,7 @@ gen sum_day_dummy = sum_token + sum_nontoken
 assert sum_token <= 1
 assert sum_nontoken <= 1
 assert sum_day_dummy == 1
-drop sum_token
+drop sum_token sum_nontoken sum_day_dummy
 
 
 // Set period -1 to zero
@@ -130,4 +130,5 @@ egen tic_num = group(tic)
 
 display "Saving: `output_file'"
 save "`output_file'", replace
+
 
