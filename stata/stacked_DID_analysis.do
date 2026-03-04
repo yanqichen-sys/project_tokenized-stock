@@ -8,12 +8,7 @@ if "`project_root'" != "" {
 	adopath + "`project_root'/stata/ado" // Register ADO folder
 }
 
-capture confirm dir "`output_file_path'"
-if _rc {
-	di "Output folder not found. Creating: `output_file_path'"
-	mkdir "`output_file_path'"
-}
-
+capture mkdir "`output_file_path'"
 
 use "`input_file'", clear
 
@@ -21,12 +16,12 @@ if "`target_varlist'" == "all" {
     ds, has(type numeric)
     local n_varlist `r(varlist)'
 	unab drop_vars : *date* *day* tokenized_* nontokenized_d* tic_num treated_post cohort
-	local target_varlist : list target_varlist - drop_varlist
+	local target_varlist : list n_varlist - drop_varlist
 }
 
 local xline = `w1' +0.5
 
-foreach i in varlist `target_varlist'{
+foreach i of varlist `target_varlist'{
 
 	reghdfe `i' tokenized_d*, absorb(tic_num#cohort day#cohort) vce(cluster tic_num) nocons
 	coefplot, keep(tokenized_d*) omit levels(95) xline(`xline') yline(0) vert recast(connected) ciopts(recast(rcap)) title("`i'")
