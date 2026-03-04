@@ -4,9 +4,8 @@
 
 clear
 
-// Args: 1=root_path 2=input_dta 3=output_dta 
-//       4=window_start 5=window_end 6=treatment_date_var
-args project_root input_file output_file target_varlist treated_date_var w1 w2
+// Args: root_path input_dta output_dta target_vars  treatment_date_var window_start window_end
+args project_root input_file output_file target_vars treated_date_var w1 w2
 
 if "`project_root'" != "" {
     cd "`project_root'"
@@ -22,9 +21,9 @@ if "`project_root'" != "" {
 
 use "`input_file'", clear
 
-if "`target_varlist'" == "all" {
+if "`target_vars'" == "all" {
     ds, has(type numeric)
-    local target_varlist `r(varlist)'
+    local target_vars `r(varlist)'
 }
 
 
@@ -66,7 +65,7 @@ save "`stacked_accum'", emptyok
 display "Stacking: [-`w1', +`w2']"
 
 use "`base_data'", clear
-levelsof treated_day, local(cohort_days)
+levelsof treated_day if !missing(treated_day), local(cohort_days)
 
 foreach t of local cohort_days {
     quietly {
@@ -94,7 +93,7 @@ foreach t of local cohort_days {
 }
 
 
-/*----------------------------------Part 4: Event Dummies & Export----------------------------------*/
+/*----------------------------------Part 4: Event Dummies & Check----------------------------------*/
 
 
 use "`stacked_accum'", clear
@@ -105,16 +104,30 @@ display "Creating event dummies..."
 
 forvalues k = 1/`total_len' {
     local rel_t = `k' - `w1' - 1
-    gen tokenized_d`k' = (rel_day == `rel_t') & treated_day == cohort
-    gen nontokenized_d`k' =(rel_day == `rel_t') & treated_day != cohort
+    gen tokenized_d`k' = (rel_day == `rel_t') & (treated_day == cohort)
+    gen nontokenized_d`k' =(rel_day == `rel_t') & (treated_day != cohort)
     local h=(`k'-`w1' -1)
 	label var tokenized_d`k' "`h'"
 }
 
-// Set period before event to zero
+
+// each observation should have at most one tokenized_d == 1
+// each observation should have at most one nontokenized_d == 1
+// each observation should have exactly one (tokenized_d == 1 or nontokenized_d ==1)
+egen sum_token = rowtotal(tokenized_d*)
+egen sum_nontoken = rowtotal(nontokenized_d*)
+gen sum_day_dummy = sum_token + sum_nontoken
+assert sum_token <= 1
+assert sum_nontoken <= 1
+assert sum_day_dummy == 1
+drop sum_token
+
+
+// Set period -1 to zero
 replace tokenized_d`w1' = 0
 replace nontokenized_d`w1' = 0
-encode tic, gen(tic_num)
+egen tic_num = group(tic)
 
 display "Saving: `output_file'"
 save "`output_file'", replace
+
