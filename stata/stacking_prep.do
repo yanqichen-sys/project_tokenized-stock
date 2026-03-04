@@ -1,0 +1,120 @@
+
+/*----------------------------------Part 1: Setup & Arguments----------------------------------*/
+
+
+clear
+
+// Args: 1=root_path 2=input_dta 3=output_dta 
+//       4=window_start 5=window_end 6=treatment_date_var
+args project_root input_file output_file target_varlist treated_date_var w1 w2
+
+if "`project_root'" != "" {
+    cd "`project_root'"
+	adopath + "`project_root'/stata/ado" // Register ADO folder
+}
+
+
+
+
+
+/*----------------------------------Part 2: Data Loading & Cleaning----------------------------------*/
+
+
+use "`input_file'", clear
+
+if "`target_varlist'" == "all" {
+    ds, has(type numeric)
+    local target_varlist `r(varlist)'
+}
+
+
+// convert str variable to 
+local date_vars date deploy_date_rbh deploy_date_ondo block_date_rbh mint_date_xst
+foreach v of local date_vars {
+    rename `v' str_`v'
+    gen `v' = date(str_`v',"YMD")
+    format `v' %td
+    drop str_`v'
+}
+
+// drop stocks with missing days
+drop if date < date("2025-05-01","YMD")
+bysort tic: egen max_day = max(day)
+bysort tic: egen min_day = min(day)
+gen daysrange_tic = max_day - min_day + 1 
+bysort tic: egen dayscount_tic = count(day)
+gen days_gap = daysrange_tic - dayscount_tic
+drop if days_gap > 0
+
+// Create treatment day index per ticker
+bysort tic: egen treated_day = mean(cond(`treated_date_var' == date, day, .))
+
+
+keep `target_vars' `date_vars' day treated_day tic
+
+tempfile base_data
+save "`base_data'"
+
+// Initialize storage for stacked data
+clear
+tempfile stacked_accum
+save "`stacked_accum'", emptyok
+
+
+/*----------------------------------Part 3: Stacking Process----------------------------------*/
+
+display "Stacking: [-`w1', +`w2']"
+
+use "`base_data'", clear
+levelsof treated_day, local(cohort_days)
+
+foreach t of local cohort_days {
+    quietly {
+        use "`base_data'", clear
+        
+        //  Filter Time Window: [t - w1, t + w2]
+        keep if day >= (`t' - `w1') & day <= (`t' + `w2')
+        
+        /* 3. Filter Units (The Stacked DID Logic) */
+        /* Group A: Treated units in THIS cohort (treated_day == t) */
+        /* Group B: Clean Controls (Never treated OR treated AFTER this window ends) */
+        keep if (treated_day == `t') | ///
+                (treated_day > `t' + `w2') | ///
+                missing(treated_day)
+        
+        // Stacking variables
+        gen cohort = `t'
+        gen rel_day = day - `t'
+        gen treated_post = (treated_day == `t') & (rel_day >= 0)
+        
+        append using "`stacked_accum'"
+        save "`stacked_accum'", replace
+    }
+    display "Cohort: `t'"
+}
+
+
+/*----------------------------------Part 4: Event Dummies & Export----------------------------------*/
+
+
+use "`stacked_accum'", clear
+
+// Generate event dummies for each relative period
+local total_len = `w1' + 1 + `w2'
+display "Creating event dummies..."
+
+forvalues k = 1/`total_len' {
+    local rel_t = `k' - `w1' - 1
+    gen tokenized_d`k' = (rel_day == `rel_t') & treated_day == cohort
+    gen nontokenized_d`k' =(rel_day == `rel_t') & treated_day != cohort
+    local h=(`k'-`w1' -1)
+	label var tokenized_d`k' "`h'"
+}
+
+// Set period before event to zero
+replace tokenized_d`w1' = 0
+replace nontokenized_d`w1' = 0
+encode tic, gen(tic_num)
+
+display "Saving: `output_file'"
+save "`output_file'", replace

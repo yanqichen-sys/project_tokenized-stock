@@ -1,0 +1,14 @@
+python 3.14.3
+
+
+numpy = 2.4.1
+pandas = 3.0.0
+polars = 1.37.1
+logging = 0.4.9.6
+pathlib = 1.0.1
+absl-py = 2.3.1
+DateTime = 6.0
+aiohttp = 3.13.3
+dune_client = 1.10.0
+pandas_market_calendars = 3.4
+psutil = 7.2.1
