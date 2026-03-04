@@ -1,5 +1,5 @@
 *! version 1.2 Dual Line Plotter (Robust)
-program define plot_2lines
+program define coefplot_2lines
     version 14.0
     
     // Syntax: [if] condition allows filtering (e.g., if cohort==1)
