@@ -1,7 +1,7 @@
 clear
 
 // Args: project_root input_file output(result)_file_path target_varlist treated_date_var w1 w2
-args project_root input_file output_file_path target_varlist treated_date_var w1 w2
+args project_root input_file output_file_path target_varlist treated_date_var w1 w2 lto
 
 if "`project_root'" != "" {
     cd "`project_root'"
@@ -12,11 +12,16 @@ capture mkdir "`output_file_path'"
 
 use "`input_file'", clear
 
+
 if "`target_varlist'" == "all" {
     ds, has(type numeric)
     local n_varlist `r(varlist)'
 	unab drop_vars : *date* *day* tokenized_* nontokenized_d* tic_num treated_post cohort
 	local target_varlist : list n_varlist - drop_varlist
+}
+
+if "`lto'" == "True" {
+	drop if treated_day==.
 }
 
 local xline = `w1' +0.5
