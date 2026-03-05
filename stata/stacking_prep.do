@@ -4,14 +4,15 @@
 
 clear
 
-// Args: root_path input_dta output_dta target_varlist  treatment_date_var window_start window_end
-args project_root input_file output_file target_varlist treated_date_var w1 w2
+// Args: root_path logfile input_dta output_dta target_varlist  treatment_date_var window_start window_end
+args project_root logfile input_file output_file target_varlist treated_date_var w1 w2
 
 if "`project_root'" != "" {
     cd "`project_root'"
 	adopath + "`project_root'/stata/ado" // Register ADO folder
 }
-
+capture log close
+log using "`logfile'",replace
 
 
 /*----------------------------------Part 2: Data Loading & Cleaning----------------------------------*/
@@ -32,6 +33,7 @@ foreach v of local date_varlist {
     format `v' %td
     drop str_`v'
 }
+gen first_date = min(deploy_date_rbh, deploy_date_ondo, mint_date_xst)
 
 // drop stocks with missing days
 drop if date < date("2025-05-01","YMD")
@@ -127,3 +129,5 @@ egen tic_num = group(tic)
 
 display "Saving: `output_file'"
 save "`output_file'", replace
+
+log close
