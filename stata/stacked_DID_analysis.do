@@ -1,12 +1,15 @@
 clear
 
 // Args: project_root input_file output(result)_file_path target_varlist treated_date_var w1 w2
-args project_root input_file output_file_path target_varlist treated_date_var w1 w2 lto
+args project_root logfile input_file output_file_path target_varlist treated_date_var w1 w2 lto
 
 if "`project_root'" != "" {
     cd "`project_root'"
 	adopath + "`project_root'/stata/ado" // Register ADO folder
 }
+
+capture log close
+log using "`logfile'",replace
 
 capture mkdir "`output_file_path'"
 
@@ -16,8 +19,9 @@ use "`input_file'", clear
 if "`target_varlist'" == "all" {
     ds, has(type numeric)
     local n_varlist `r(varlist)'
-	unab drop_vars : *date* *day* tokenized_* nontokenized_d* tic_num treated_post cohort
+	unab drop_varlist : *date* *day* tokenized_* nontokenized_d* tic_num treated_post cohort
 	local target_varlist : list n_varlist - drop_varlist
+	dis "`target_varlist'"
 }
 
 if "`lto'" == "True" {
@@ -44,3 +48,4 @@ foreach i of varlist `target_varlist'{
 	reghdfe `i' treated_post, absorb(tic_num#cohort day#cohort) vce(cluster tic_num date) nocons
 	esttab using "`output_file_path'/`treated_date_var'-`i'_`w1'_`w2'.tex", replace
 }
+log close
