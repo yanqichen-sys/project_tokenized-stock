@@ -34,17 +34,26 @@ foreach i of varlist `target_varlist'{
 	dis _n _n
 	dis "============================================="
 	dis "Current variable: `i'"
-	reghdfe `i' tokenized_d*, absorb(tic_num#cohort day#cohort) vce(cluster tic_num) nocons
-	coefplot, keep(tokenized_d*) omit levels(95) xline(`xline') yline(0) vert recast(connected) ciopts(recast(rcap)) title("`i'")
-	graph export "`output_file_path'/`treated_date_var'-`i'_`w1'_`w2'-1.pdf", replace
-
-	coefplot_2lines, ///
-        y_var("`i'") w1(`w1') w2(`w2') ///
+	capture reghdfe `i' tokenized_d*, absorb(tic_num#cohort day#cohort) vce(cluster tic_num) nocons
+	if _rc {
+		dis "ERROR occurs when regressing on `i' (1line)"
+	}
+	else{
+		coefplot, keep(tokenized_d*) omit levels(95) xline(`xline') yline(0) vert recast(connected) ciopts(recast(rcap)) title("`i'")
+		graph export "`output_file_path'/`treated_date_var'-`i'_`w1'_`w2'-1.pdf", replace
+	}
+	
+	capture coefplot_2lines, ///
+        y_var(`i') w1(`w1') w2(`w2') ///
         title("`i'") plotname("`i'") ///
 		fe("tic_num#cohort") cluster("tic_num") nolegend
-	graph export "`output_file_path'/`treated_date_var'-`i'_`w1'_`w2'-2.pdf", replace
-
-
+	if _rc {
+		dis "ERROR occurs when regressing on `i' (2lines)"
+	}
+	else{
+		graph export "`output_file_path'/`treated_date_var'-`i'_`w1'_`w2'-2.pdf", replace
+	}
+	
 	reghdfe `i' treated_post, absorb(tic_num#cohort day#cohort) vce(cluster tic_num date) nocons
 	esttab using "`output_file_path'/`treated_date_var'-`i'_`w1'_`w2'.tex", replace
 }
