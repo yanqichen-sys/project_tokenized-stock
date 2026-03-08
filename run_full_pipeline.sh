@@ -73,6 +73,7 @@ echo "--------------------------Stack--------------------------"
 # Args: 1=root_path 2=input_csv 3=output_dta 
 stata //e do "stata/csv_importer.do" \
     "." \
+    "csv_importer-taq_rbh_ondo_xst.log" \
     "data/cleaned/taq_rbh_ondo_xst.csv" \
     "data/cleaned/taq_rbh_ondo_xst.dta"
 
@@ -82,6 +83,7 @@ stata //e do "stata/csv_importer.do" \
 echo "robinhod:"
 stata //e do "stata/stacking_prep.do" \
     "." \
+    "stacking_prep-deploy_date_rbh.log" \
     "data/cleaned/taq_rbh_ondo_xst.dta" \
     "data/cleaned/stacked_deploy_rbh_15_15.dta" \
     "all" \
@@ -91,6 +93,7 @@ stata //e do "stata/stacking_prep.do" \
 echo "ondo:"
 stata //e "stata/stacking_prep.do" \
     "." \
+    "stacking_prep-deploy_date_ondo.log" \
     "data/cleaned/taq_rbh_ondo_xst.dta" \
     "data/cleaned/stacked_deploy_ondo_15_15.dta" \
     "all" \
@@ -100,21 +103,41 @@ stata //e "stata/stacking_prep.do" \
 echo "xstocks:"
 stata //e "stata/stacking_prep.do" \
     "." \
+    "stacking_prep-mint_date_xst.log" \
     "data/cleaned/taq_rbh_ondo_xst.dta" \
     "data/cleaned/stacked_mint_xst_15_15.dta" \
     "all" \
     "mint_date_xst" \
     15 15
 
+echo "first:"
+stata //e "stata/stacking_prep.do" \
+    "." \
+    "stacking_prep-first_date.log" \
+    "data/cleaned/taq_rbh_ondo_xst.dta" \
+    "data/cleaned/stacked_first_15_15.dta" \
+    "all" \
+    "first_date" \
+    15 15
 
 
 
 
-# (ONGOING):
 echo "--------------------------Analyze--------------------------"
 ## Perform stacked DID analysis:
 # Args: project_root input_file output(results)_file_path target_varlist treated_date_var w1 w2
+echo "robinhod:"
+stata //e do "stata/stacked_DID_analysis.do" \
+    "." \
+    "DID_deploy_rbh.log" \
+    "data/cleaned/stacked_deploy_rbh_15_15.dta" \
+    "results/stacked_deploy_rbh_15_15" \
+    "all" \
+    "deploy_date_rbh" \
+    15 15 \
+    "False"
 
+echo "robinhod-lto:"
 stata //e do "stata/stacked_DID_analysis.do" \
     "." \
     "data/cleaned/stacked_deploy_rbh_15_15.dta" \
@@ -124,10 +147,34 @@ stata //e do "stata/stacked_DID_analysis.do" \
     15 15 \
     "True"
 
+echo "first:"
+stata //e do "stata/stacked_DID_analysis.do" \
+    "." \
+    "DID_first.log" \
+    "data/cleaned/stacked_first_15_15.dta" \
+    "results/stacked_first_15_15" \
+    "all" \
+    "first_date" \
+    15 15 \
+    "False"
+
+
+echo "first-lto:"
+stata //e do "stata/stacked_DID_analysis.do" \
+    "." \
+    "DID_first.log" \
+    "data/cleaned/stacked_first_15_15.dta" \
+    "results/stacked_first_15_15-lto" \
+    "all" \
+    "first_date" \
+    15 15 \
+    "True"
+
 
 echo "xstocks:"
 stata //e do "stata/stacked_DID_analysis.do" \
     "." \
+    "DID_mint_date_xst.log" \
     "data/cleaned/stacked_mint_xst_15_15.dta" \
     "results/stacked_mint_xst_15_15" \
     "all" \
@@ -138,20 +185,14 @@ stata //e do "stata/stacked_DID_analysis.do" \
 echo "ondo:"
 stata //e do "stata/stacked_DID_analysis.do" \
     "." \
+    "DID_deploy_date_ondo.log" \
     "data/cleaned/stacked_deploy_ondo_15_15.dta" \
     "results/stacked_deploy_ondo_15_15" \
     "all" \
     "deploy_date_ondo" \
-    15 15 \
-    "False"
+    15 15
 
-stata //e do "stata/stacked_DID_analysis.do" \
-    "." \
-    "data/cleaned/stacked_deploy_rbh_15_15.dta" \
-    "results/stacked_deploy_rbh_15_15" \
-    "all" \
-    "deploy_date_rbh" \
-    15 15 \
-    "False"
 
-# If anomalies appear in result, use "stata \\e regress_by_cohort.do ...." to identify the cause.
+stata //e "stata/regress_by_cohort.do" "." "data/cleaned/stacked_deploy_rbh_15_15.dta" "results/test" "deploy_date_rbh" 15 15 hindex
+
+
