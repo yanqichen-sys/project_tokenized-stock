@@ -93,30 +93,30 @@ forvalues i = 1/`n' {
         reghdfe `regressor' token_`label'_2024_d* ///
             if (tokenized_`i'==1) & (day>=`lastday_2024'-`w1') & (day<=`lastday_2024'+`w2'), ///
             absorb(tic_num) vce(cluster tic_num) nocons
-        coefplot, keep(token_`label'_2024_d*) omit levels(95) xline(`xline') yline(0) vert recast(connected) ciopts(recast(rcap)) title("`i'") ///
+        coefplot, keep(token_`label'_2024_d*) omit levels(95) xline(`xline') yline(0) vert recast(connected) ciopts(recast(rcap)) title("token 2024") ///
             name("token_2024", replace)
 
         reghdfe `regressor' token_`label'_2025_d* ///
             if (tokenized_`i'==1) & (day>=`lastday_2025'-`w1') & (day<=`lastday_2025'+`w2'), ///
             absorb(tic_num) vce(cluster tic_num) nocons
-        coefplot, keep(token_`label'_2025_d*) omit levels(95) xline(`xline') yline(0) vert recast(connected) ciopts(recast(rcap)) title("`i'") ///
+        coefplot, keep(token_`label'_2025_d*) omit levels(95) xline(`xline') yline(0) vert recast(connected) ciopts(recast(rcap)) title("token 2025") ///
             name("token_2025", replace)
 
         reghdfe `regressor' non_`label'_2024_d* ///
             if (tokenized_`i'==0) & (day>=`lastday_2024'-`w1') & (day<=`lastday_2024'+`w2'), ///
             absorb(tic_num) vce(cluster tic_num) nocons
-        coefplot, keep(non_`label'_2024_d*) omit levels(95) xline(`xline') yline(0) vert recast(connected) ciopts(recast(rcap)) title("`i'") ///
+        coefplot, keep(non_`label'_2024_d*) omit levels(95) xline(`xline') yline(0) vert recast(connected) ciopts(recast(rcap)) title("non-token 2024") ///
             name("non_2024", replace)
 
         reghdfe `regressor' non_`label'_2025_d* ///
             if (tokenized_`i'==0) & (day>=`lastday_2025'-`w1') & (day<=`lastday_2025'+`w2'), ///
             absorb(tic_num) vce(cluster tic_num) nocons
-        coefplot, keep(non_`label'_2025_d*) omit levels(95) xline(`xline') yline(0) vert recast(connected) ciopts(recast(rcap)) title("`i'") ///
+        coefplot, keep(non_`label'_2025_d*) omit levels(95) xline(`xline') yline(0) vert recast(connected) ciopts(recast(rcap)) title("non-token 2025") ///
             name("non_2025", replace)
 
-        graph combine tokenized_2024 tokenized_2025 non_2024 non_2025, cols(2) title("`i'") name("graph`i'", replace)
+        graph combine token_2024 token_2025 non_2024 non_2025, cols(2) title("`label'") name("graph`i'", replace)
         graph export "`output_file_path'/`label'-`i'-`treated_date_var'-`w1'_`w2'.pdf", replace
-        graph drop tokenized_2024 tokenized_2025 non_2024 non_2025 "graph`i'"
+        graph drop token_2024 token_2025 non_2024 non_2025 "graph`i'"
     }
         
 }
