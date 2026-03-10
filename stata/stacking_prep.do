@@ -107,6 +107,7 @@ forvalues k = 1/`total_len' {
     gen nontokenized_d`k' =(rel_day == `rel_t') & (treated_day != cohort)
     local h=(`k'-`w1' -1)
 	label var tokenized_d`k' "`h'"
+    label var nontokenized_d`k' "`h'"
 }
 
 
