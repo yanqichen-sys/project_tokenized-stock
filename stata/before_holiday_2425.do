@@ -66,19 +66,21 @@ forvalues i = 1/`n' {
     
     // 1. initialize the variables
     gen tokenized_`i' = 0
-    gen tokenized_post_`i' = 0
+    gen is_post_year = (year == 2025)
     gen rele_day = . 
     
     // 2. identify event window and treatment group
+    local holi_date_25 : word `i' of `holi_dates_2025'
+    quietly sum day if date < date("`holi_date_25'","YMD")
+    local lastday_2025_fixed = r(max)
+    quietly replace tokenized_`i' = 1 if treated_day <= `lastday_2025_fixed'
+
     foreach year in 2025 2024 {
         local holi_date : word `i' of `holi_dates_`year''
         quietly sum day if date < date("`holi_date'","YMD")
         local lastday_`year' = r(max)
-
-        quietly replace tokenized_`i' = 1 if treated_day <= `lastday_2025'
-        quietly replace tokenized_post_`i' = 1 if (treated_day <= `lastday_2025') & (day >= treated_day)
         
-        // only days within the window are assigned relative day; days outside remain missing (.)
+        // only days within the window are assigned relative day
         quietly replace rele_day = day - `lastday_`year'' if inrange(day - `lastday_`year'', -`w1', `w2')
     }
 
@@ -86,28 +88,30 @@ forvalues i = 1/`n' {
     forvalues k = 1/`total_len' {
         local rel_t = `k' - `w1' - 1
         
-        // variables for regression
         gen rele_d`k' = (rele_day == `rel_t')
-        gen tokenized_`i'_rele_d`k' = tokenized_`i' * rele_d`k'
-        gen tokenized_post_`i'_rele_d`k' = tokenized_post_`i' * rele_d`k'
         
-        // variables for plotting parallel trends (multiple lines)
+        // treat_rele_d* measure the difference between treatment group and control group in 2024
+        gen treat_rele_d`k' = tokenized_`i' * rele_d`k'
+        // did_rele_d* measure the real effect of token: (2025 treatment group-2025 control gourp)-(2024 treatment group-2024 control gourp)
+        gen did_rele_d`k' = tokenized_`i' * is_post_year * rele_d`k'
+        
+        // variables for plotting parallel trends
         gen token_`label'_2024_d`k' = (rele_day == `rel_t') & (year == 2024) & (tokenized_`i' == 1)
         gen non_`label'_2024_d`k'   = (rele_day == `rel_t') & (year == 2024) & (tokenized_`i' == 0)
         gen token_`label'_2025_d`k' = (rele_day == `rel_t') & (year == 2025) & (tokenized_`i' == 1)
         gen non_`label'_2025_d`k'   = (rele_day == `rel_t') & (year == 2025) & (tokenized_`i' == 0)
         
-        // label
-        label var tokenized_post_`i'_rele_d`k' "`rel_t'"
+        // labels
+        label var did_rele_d`k' "`rel_t'"
         label var token_`label'_2024_d`k' "`rel_t'"
         label var non_`label'_2024_d`k' "`rel_t'"
         label var token_`label'_2025_d`k' "`rel_t'"
         label var non_`label'_2025_d`k' "`rel_t'"
     }
 
-    // 4. drop value for the baseline day (relative day -1, i.e., k = w1) to avoid multicollinearity
-    quietly replace tokenized_`i'_rele_d`w1' = 0
-    quietly replace tokenized_post_`i'_rele_d`w1' = 0
+    // 4. drop value for the baseline day  (relative day -1)
+    quietly replace treat_rele_d`w1' = 0
+    quietly replace did_rele_d`w1' = 0
     quietly replace token_`label'_2024_d`w1' = 0
     quietly replace non_`label'_2024_d`w1' = 0
     quietly replace token_`label'_2025_d`w1' = 0
@@ -119,10 +123,10 @@ forvalues i = 1/`n' {
         dis "----------------------------------"
         dis "regressing on `regressor' (around `label')"
 
-        reghdfe `regressor' tokenized_post_`i'_rele_d* tokenized_`i'_rele_d* if rele_day != ., ///
-            absorb(tic_num i.year#i.rele_day) vce(cluster day tic_num)
+        reghdfe `regressor' did_rele_d* treat_rele_d* if rele_day != ., ///
+            absorb(tic_num#year i.year#i.rele_day) vce(cluster tic_num)
             
-        coefplot, keep(tokenized_post_`i'_rele_d*) omit levels(95) xline(`xline') yline(0) vert recast(connected) title("`label'") ytitle("`regressor'")
+        coefplot, keep(did_rele_d*) omit levels(95) xline(`xline') yline(0) vert recast(connected) title("`label'-`regressor'") ytitle("`regressor'")
         graph export "`output_file_path'/`label'-`regressor'-`treated_date_var'-`w1'_`w2'.pdf", replace 
 
         coefplot_2lines if (year == 2024) & (rele_day != .), ///
@@ -137,7 +141,7 @@ forvalues i = 1/`n' {
             tokenized_d(token_`label'_2025_d*) nontokenized_d(non_`label'_2025_d*) ///
             fe("tic_num") cluster("tic_num") nolegend
 
-        graph combine plot2024 plot2025, title("`label'") name("graph`i'", replace)
+        graph combine plot2024 plot2025, title("`label'-`regressor'") name("graph`i'", replace)
         graph export "`output_file_path'/`label'-`regressor'-`treated_date_var'-`w1'_`w2'-2.pdf", replace
         graph drop plot2024 plot2025 "graph`i'"
     }
