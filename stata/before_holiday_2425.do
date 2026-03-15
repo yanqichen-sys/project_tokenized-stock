@@ -53,7 +53,7 @@ gen day24 = day + r(day)
 
 /*----------------------------------Date Processing & Analysis----------------------------------*/
 local total_len = `w1' + 1 + `w2'
-local xline = `w1'+ 1 +0.5
+local xline = `w1'+ 0.5
 
 
 local n : word count `holi_dates_2024'
@@ -107,9 +107,11 @@ forvalues i = 1/`n' {
         label var non_`label'_2024_d`k' "`rel_t'"
         label var token_`label'_2025_d`k' "`rel_t'"
         label var non_`label'_2025_d`k' "`rel_t'"
+        label var treat_rele_d`k' "`rel_t'"
     }
-
-    // 4. drop value for the baseline day  (relative day -1)
+    tab date if rele_day==0
+    
+    // 4. drop value for the baseline day  (relative day -1) (the day before lastday)
     quietly replace treat_rele_d`w1' = 0
     quietly replace did_rele_d`w1' = 0
     quietly replace token_`label'_2024_d`w1' = 0
@@ -122,29 +124,51 @@ forvalues i = 1/`n' {
     foreach regressor of varlist `target_varlist'{
         dis "----------------------------------"
         dis "regressing on `regressor' (around `label')"
-
-        reghdfe `regressor' did_rele_d* treat_rele_d* if rele_day != ., ///
-            absorb(tic_num#year i.year#i.rele_day) vce(cluster tic_num)
-            
-        coefplot, keep(did_rele_d*) omit levels(95) xline(`xline') yline(0) vert recast(connected) title("`label'-`regressor'") ytitle("`regressor'")
-        graph export "`output_file_path'/`label'-`regressor'-`treated_date_var'-`w1'_`w2'.pdf", replace 
-
+    
+        //-------------------------------------plot 1-------------------------------------               
+        //coef of blue line = 2025 token; coef of red line = 2025 nontoken
         coefplot_2lines if (year == 2024) & (rele_day != .), ///
             y_var(`regressor') w1(`w1') w2(`w2') ///
             title("`regressor' 2024") plotname("plot2024") ///
             tokenized_d(token_`label'_2024_d*) nontokenized_d(non_`label'_2024_d*) ///
             fe("tic_num") cluster("tic_num") nolegend
         
+        //coef of blue line = 2024 token; coef of red line = 2024 nontoken
         coefplot_2lines if (year == 2025) & (rele_day != .), ///
             y_var(`regressor') w1(`w1') w2(`w2') ///
             title("`regressor' 2025") plotname("plot2025") ///
             tokenized_d(token_`label'_2025_d*) nontokenized_d(non_`label'_2025_d*) ///
             fe("tic_num") cluster("tic_num") nolegend
 
-        graph combine plot2024 plot2025, title("`label'-`regressor'") name("graph`i'", replace)
-        graph export "`output_file_path'/`label'-`regressor'-`treated_date_var'-`w1'_`w2'-2.pdf", replace
+        graph combine plot2024 plot2025, title("`label' - `regressor'") name("graph`i'", replace)
+        graph export "`output_file_path'/`label'-`regressor'-`treated_date_var'-`w1'_`w2'-2lines.pdf", replace
         graph drop plot2024 plot2025 "graph`i'"
+        
+        //-------------------------------------plot 2------------------------------------- 
+        // DiD parallel trend: coef = (2025 token -2025 nontoken)
+        reghdfe `regressor' treat_rele_d* if (year == 2024) & (rele_day != .), ///
+            absorb(tic_num i.rele_day) vce(cluster tic_num)
+        coefplot, keep(treat_rele_d*) omit levels(95) xline(`xline') yline(0) vert recast(connected) title("`regressor' - 2024") ytitle("`regressor'") name("diff_2024")
+        
+        //DiD parallel trend: = (2024 token -2024 nontoken)
+        reghdfe `regressor' treat_rele_d* if (year == 2025) & (rele_day != .), ///
+            absorb(tic_num i.rele_day) vce(cluster tic_num)
+        coefplot, keep(treat_rele_d*) omit levels(95) xline(`xline') yline(0) vert recast(connected) title("`regressor' - 2025") ytitle("`regressor'") name("diff_2025")
+
+        graph combine diff_2024 diff_2025, title("`label' - `regressor'") name("graph`i'_diff", replace)
+        graph export "`output_file_path'/`label'-`regressor'-`treated_date_var'-`w1'_`w2'-diff.pdf", replace 
+        graph drop diff_2024 diff_2025 "graph`i'_diff"
+
+
+        //-------------------------------------plot 3------------------------------------- 
+        // DDD parallel trend: coef = (2025 token -2025 nontoken)-(2024 token -2024 nontoken)
+        reghdfe `regressor' did_rele_d* treat_rele_d* if rele_day != ., ///
+            absorb(tic_num#year i.year#i.rele_day) vce(cluster tic_num)
+            
+        coefplot, keep(did_rele_d*) omit levels(95) xline(`xline') yline(0) vert recast(connected) title("`label' - `regressor'") ytitle("`regressor'")
+        graph export "`output_file_path'/`label'-`regressor'-`treated_date_var'-`w1'_`w2'.pdf", replace 
     }
 
     drop tokenized_`i' - non_`label'_2025_d`total_len'  // clean up memory
 }
+log close
