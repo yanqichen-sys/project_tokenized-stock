@@ -17,7 +17,7 @@ log using "`logfile'",replace
 capture mkdir "`output_file_path'"
 
 use "`input_file'", clear
-egen tic_num = group(tic)
+
 
 if "`target_varlist'" == "all" {
     ds, has(type numeric)
@@ -35,6 +35,7 @@ foreach v of local date_varlist {
 }
 gen first_date = min(deploy_date_rbh, deploy_date_ondo, mint_date_xst)
 gen year = year(date)
+replace year = 2024 if date < date("2025-05-30", "YMD")
 
 // drop stocks with missing days
 bysort tic: egen max_day = max(day)
@@ -43,6 +44,8 @@ gen daysrange_tic = max_day - min_day + 1
 bysort tic: egen dayscount_tic = count(day)
 gen days_gap = daysrange_tic - dayscount_tic
 drop if days_gap > 0
+
+egen tic_num = group(tic)
 
 // Create treatment day index per ticker
 bysort tic: egen treated_day = mean(cond(`treated_date_var' == date, day, .))
@@ -73,7 +76,8 @@ forvalues i = 1/`n' {
     local holi_date_25 : word `i' of `holi_dates_2025'
     quietly sum day if date < date("`holi_date_25'","YMD")
     local lastday_2025_fixed = r(max)
-    quietly replace tokenized_`i' = 1 if treated_day <= `lastday_2025_fixed'
+    quietly replace tokenized_`i' = 1 if treated_day <= `lastday_2025_fixed'-`w1'
+
 
     foreach year in 2025 2024 {
         local holi_date : word `i' of `holi_dates_`year''
@@ -83,6 +87,7 @@ forvalues i = 1/`n' {
         // only days within the window are assigned relative day
         quietly replace rele_day = day - `lastday_`year'' if inrange(day - `lastday_`year'', -`w1', `w2')
     }
+    replace rele_day = . if inrange(treated_day - `lastday_2025_fixed', -`w1', `w2')
 
     // 3. generate all dummy variables based on clean rele_day
     forvalues k = 1/`total_len' {
@@ -139,7 +144,7 @@ forvalues i = 1/`n' {
             title("`regressor' 2025") plotname("plot2025") ///
             tokenized_d(token_`label'_2025_d*) nontokenized_d(non_`label'_2025_d*) ///
             fe("tic_num") cluster("tic_num") nolegend
-
+        
         graph combine plot2024 plot2025, title("`label' - `regressor'") name("graph`i'", replace)
         graph export "`output_file_path'/`label'-`regressor'-`treated_date_var'-`w1'_`w2'-2lines.pdf", replace
         graph drop plot2024 plot2025 "graph`i'"
