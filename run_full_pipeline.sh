@@ -196,3 +196,47 @@ stata //e do "stata/stacked_DID_analysis.do" \
 stata //e "stata/regress_by_cohort.do" "." "data/cleaned/stacked_deploy_rbh_15_15.dta" "results/test" "deploy_date_rbh" 15 15 hindex
 
 
+
+echo "before_holiday"
+
+echo "xstock:"
+stata //e "stata/before_holiday_2425.do" \
+    "." \
+    "before_holiday_mint_xst.log" \
+    "data/cleaned/taq_rbh_ondo_xst.dta" \
+    "results/before_holiday_mint_xst" \
+    "tr_seqnum_close n_*_trade total_vol buy_dv_* sell_dv_* total_dv_* total_*_m total_trade* total_vol_wrds" \
+    "mint_date_xst" \
+    5 5 \
+    "2024-07-04 2024-09-02 2024-11-28 2024-12-25" \
+    "2025-07-04 2025-09-01 2025-11-27 2025-12-25" \
+    "IndependenceDay LaborDay Thanksgiving Christmas"
+
+echo "ondo:"
+stata //e "stata/before_holiday_2425.do" \
+    "." \
+    "before_holiday_deploy_ondo.log" \
+    "data/cleaned/taq_rbh_ondo_xst.dta" \
+    "results/before_holiday_deploy_ondo" \
+    "tr_seqnum_close n_*_trade total_vol buy_dv_* sell_dv_* total_dv_* total_*_m total_trade* total_vol_wrds" \
+    "deploy_date_ondo" \
+    5 5 \
+    "2024-09-02 2024-11-28 2024-12-25" \
+    "2025-09-01 2025-11-27 2025-12-25" \
+    "LaborDay Thanksgiving Christmas"
+
+
+echo "robinhood:"
+stata //e "stata/before_holiday_2425.do" \
+    "." \
+    "before_holiday_deploy_rbh.log" \
+    "data/cleaned/taq_rbh_ondo_xst.dta" \
+    "results/before_holiday_deploy_rbh" \
+    "tr_seqnum_close n_*_trade total_vol buy_dv_* sell_dv_* total_dv_* total_*_m total_trade* total_vol_wrds" \
+    "deploy_date_rbh" \
+    5 5 \
+    "2024-09-02 2024-11-28 2024-12-25" \
+    "2025-09-01 2025-11-27 2025-12-25" \
+    "LaborDay Thanksgiving Christmas"
+
+
