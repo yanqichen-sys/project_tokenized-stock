@@ -36,6 +36,7 @@ foreach v of local date_varlist {
 gen first_date = min(deploy_date_rbh, deploy_date_ondo, mint_date_xst)
 gen year = year(date)
 replace year = 2024 if date < date("2025-05-30", "YMD")
+sum day
 gen day_sdid = day - r(min) + 1
 unab expanded : `target_varlist'
 dis "`expanded'"
@@ -53,8 +54,6 @@ egen tic_num = group(tic)
 // Create treatment day index per ticker
 bysort tic: egen treated_day = mean(cond(`treated_date_var' == date, day, .))
 
-summarize day, meanonly
-gen day24 = day + r(day)
 
 
 /*----------------------------------Date Processing & Analysis----------------------------------*/
@@ -66,7 +65,6 @@ local n : word count `holi_dates_2024'
 local m : word count `holi_dates_2025'
 assert `n' == `m'
 forvalues i = 1/`n' {
-    preserve
     local label : word `i' of `labels'
     dis "===========================`label'==========================="
     dis "Date Processing for `label':"
@@ -99,16 +97,19 @@ forvalues i = 1/`n' {
     gen token_post_`label'_2025 = (year == 2025) & (tokenized_`i' == 1) & (rele_day>=0)
     gen non_post_`label'_2025   = (year == 2025) & (tokenized_`i' == 0) & (rele_day>=0)
 
-	keep if rele_day!=.
-	drop if tr_seqnum_close == .
-    xtset tic_num day
-    xtdescribe
-	bysort tic: egen dayscount_tic_temp = count(day)
-	drop if dayscount_tic_temp < 2*(`w1'+`w2'+1)
 	
     // 5. regression
     dis "Regression for `label':"
     foreach regressor of varlist `target_varlist'{
+        preserve 
+
+        keep if rele_day!=.
+	    drop if `regressor' == .
+        xtset tic_num day
+        xtdescribe
+	    bysort tic: egen dayscount_tic_temp = count(day)
+	    drop if dayscount_tic_temp < 2*(`w1'+`w2'+1)
+
         dis "----------------------------------"
         dis "regressing on `regressor' (around `label')"
 
@@ -120,9 +121,9 @@ forvalues i = 1/`n' {
         sdid `regressor' tic_num day_sdid token_post_`label'_2025 if rele_day!=. & year==2025, vce(placebo) reps(100) seed(2026) graph
 		graph export "`output_file_path'/2025-`label'-`regressor'-`treated_date_var'-`w1'_`w2'-sdid.pdf", replace
 		graph drop *
+        restore
 
     }
-    drop tokenized_`i' - dayscount_tic_temp
-    restore
+    drop tokenized_`i' - non_post_`label'_2025
 }
 log close
