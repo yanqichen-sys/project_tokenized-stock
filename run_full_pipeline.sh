@@ -197,7 +197,7 @@ stata //e "stata/regress_by_cohort.do" "." "data/cleaned/stacked_deploy_rbh_15_1
 
 
 
-echo "before_holiday"
+echo "--------------------------before_holiday--------------------------"
 
 echo "xstock:"
 stata //e "stata/before_holiday_2425.do" \
@@ -240,3 +240,43 @@ stata //e "stata/before_holiday_2425.do" \
     "LaborDay Thanksgiving Christmas"
 
 
+
+echo "--------------------------before_holiday + sdid--------------------------"
+echo "robinhood:"
+stata //e "stata/before_holiday_sdid.do" \
+    "." \
+    "before_holiday_sdid_deploy_rbh.log" \
+    "data/cleaned/taq_rbh_ondo_xst.dta" \
+    "results/before_holiday_sdid_deploy_rbh" \
+    "tr_seqnum_close" \
+    "deploy_date_rbh" \
+    15 3 \
+    "2024-09-02 2024-11-28 2024-12-25" \
+    "2025-09-01 2025-11-27 2025-12-25" \
+    "LaborDay Thanksgiving Christmas"
+
+echo "xstock:"
+stata //e "stata/before_holiday_sdid.do" \
+    "." \
+    "before_holiday_sdid_mint_xst.log" \
+    "data/cleaned/taq_rbh_ondo_xst.dta" \
+    "results/before_holiday_sdid_mint_xst" \
+    "tr_seqnum_close" \
+    "mint_date_xst" \
+    15 3 \
+    "2024-09-02 2024-11-28 2024-12-25" \
+    "2025-09-01 2025-11-27 2025-12-25" \
+    "LaborDay Thanksgiving Christmas"
+
+echo "ondo:"
+stata //e "stata/before_holiday_sdid.do" \
+    "." \
+    "before_holiday_sdid_deploy_ondo.log" \
+    "data/cleaned/taq_rbh_ondo_xst.dta" \
+    "results/before_holiday_sdid_deploy_ondo" \
+    "tr_seqnum_close" \
+    "deploy_date_ondo" \
+    15 3 \
+    "2024-09-02 2024-11-28 2024-12-25" \
+    "2025-09-01 2025-11-27 2025-12-25" \
+    "LaborDay Thanksgiving Christmas"
