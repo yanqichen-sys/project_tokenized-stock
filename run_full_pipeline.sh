@@ -280,3 +280,47 @@ stata //e "stata/before_holiday_sdid.do" \
     "2024-09-02 2024-11-28 2024-12-25" \
     "2025-09-01 2025-11-27 2025-12-25" \
     "LaborDay Thanksgiving Christmas"
+
+
+
+echo "----------------"
+echo "before holiday + sdid (the  pretreatment period is within a week)"
+
+echo "ondo:"
+stata //e "stata/before_holiday_sdid.do" \
+    "." \
+    "before_holiday_sdid_deploy_ondo-2.log" \
+    "data/cleaned/taq_rbh_ondo_xst.dta" \
+    "results/before_holiday_sdid_4_3_ondo-2" \
+    "quotedspread_percent_tw bestbiddepth_share_tw bestofrdepth_share_tw dollarpriceimpact_lr_sw percentpriceimpact_lr_sw percentrealizedspread_lr_sw total_dollar_m" \
+    "deploy_date_ondo" \
+    4 3 \
+    "2024-09-02" \
+    "2025-09-01" \
+    "LaborDay"
+
+echo "xstock:"
+stata //e "stata/before_holiday_sdid.do" \
+    "." \
+    "before_holiday_sdid_deploy_xstock_4_3-2.log" \
+    "data/cleaned/taq_rbh_ondo_xst.dta" \
+    "results/before_holiday_sdid_4_3_xstock-2" \
+    "quotedspread_percent_tw bestbiddepth_share_tw bestofrdepth_share_tw dollarpriceimpact_lr_sw percentpriceimpact_lr_sw percentrealizedspread_lr_sw total_dollar_m" \
+    "mint_date_xst" \
+    4 3 \
+    "2024-09-02" \
+    "2025-09-01" \
+    "LaborDay"
+
+echo "robinhood:"
+stata //e "stata/before_holiday_sdid.do" \
+    "." \
+    "before_holiday_sdid_deploy_rbh_4_3-2.log" \
+    "data/cleaned/taq_rbh_ondo_xst.dta" \
+    "results/before_holiday_sdid_4_3_robinhood-2" \
+    "quotedspread_percent_tw bestbiddepth_share_tw bestofrdepth_share_tw dollarpriceimpact_lr_sw percentpriceimpact_lr_sw percentrealizedspread_lr_sw total_dollar_m" \
+    "deploy_date_rbh" \
+    4 3 \
+    "2024-09-02" \
+    "2025-09-01" \
+    "LaborDay"
