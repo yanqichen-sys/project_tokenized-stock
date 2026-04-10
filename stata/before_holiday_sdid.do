@@ -115,10 +115,10 @@ forvalues i = 1/`n' {
 
 		
         // DiD parallel trend: coef = (2025 token -2025 nontoken)
-		sdid `regressor' tic_num day_sdid token_post_`label'_2024 if rele_day!=. & year==2024, vce(placebo) reps(100) seed(2026) graph
+		sdid_alpha `regressor' tic_num day_sdid token_post_`label'_2024 if rele_day!=. & year==2024, vce(placebo) reps(100) seed(2026) graph
 		graph export "`output_file_path'/2024-`label'-`regressor'-`treated_date_var'-`w1'_`w2'-sdid.pdf", replace
 
-        sdid `regressor' tic_num day_sdid token_post_`label'_2025 if rele_day!=. & year==2025, vce(placebo) reps(100) seed(2026) graph
+        sdid_alpha `regressor' tic_num day_sdid token_post_`label'_2025 if rele_day!=. & year==2025, vce(placebo) reps(100) seed(2026) graph
 		graph export "`output_file_path'/2025-`label'-`regressor'-`treated_date_var'-`w1'_`w2'-sdid.pdf", replace
 		graph drop *
         restore
