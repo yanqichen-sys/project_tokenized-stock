@@ -82,7 +82,7 @@ def main(argv):
     # Prepare trading calendar mapping for day index
     logger.info("Step 2: Preparing Day Index Map...")
     nyse = mcal.get_calendar('NYSE')
-    schedule = nyse.schedule(start_date='2023-12-01', end_date='2027-12-31') 
+    schedule = nyse.schedule(start_date='2020-12-01', end_date='2027-12-31') 
     
     actual_trading_days = pl.DataFrame({
         "date": pl.Series(schedule.index).cast(pl.Date)
@@ -121,15 +121,18 @@ def main(argv):
         .rename(rename_map)
         .with_columns([
             pl.col("sym_root").str.to_lowercase().str.strip_chars(),
-            pl.col("date").str.to_date("%Y-%m-%d", strict=False), 
+            pl.col("date").str.to_date("%Y-%m-%d", strict=False),
             pl.when(pl.col("sym_suffix") != "")
                 .then(pl.concat_str([pl.col("sym_root"), pl.lit("."), pl.col("sym_suffix")]))
                 .otherwise(pl.col("sym_root"))
-            .str.to_lowercase().str.strip_chars()
-            .alias("tic")
+                .str.to_lowercase().str.strip_chars()
+                .alias("tic")
+        ])
+        .with_columns([
+            pl.col("date").dt.strftime("%a").alias("weekday")
         ])
         .filter(pl.col("date").is_not_null())
-    )
+)
 
     # Safety check: verify ticker overlap
     logger.info("Step 4: Verifying Match Potential...")
