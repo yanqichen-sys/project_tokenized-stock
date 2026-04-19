@@ -27,6 +27,8 @@ if "`target_varlist'" == "all" {
 if "`lto'" == "True" {
 	drop if treated_day==.
 }
+
+keep if rele_week >=-`w1' & rele_week<=`w2'
 sum rele_week
 gen week_num = rele_week - r(min) + 1
 local xline = `w1' +0.5
