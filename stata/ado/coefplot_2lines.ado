@@ -14,14 +14,27 @@ program define coefplot_2lines
     // Set defaults if options are missing
     if "`fe'" == ""      local fe "tic_num#cohort"
     if "`cluster'" == "" local cluster "tic_num"
-    if "`tokenized_d'" == "" local tokenized_d tokenized_d*
-    if "`nontokenized_d'" == "" local nontokenized_d nontokenized_d*
     if "`legend'" != "" {
         local leg_cmd "legend(off)"
     }
     else {
-        local leg_cmd "legend(order(3 "Tokenized" 4 "Non-tokenized") pos(6) rows(1))"
+        local leg_cmd "legend(order(3 "Tokenized" 4 "Non-tokenized"))"
     }
+
+    local len = `w1' + `w2' + 1
+    if "`tokenized_d'" == "" {
+        local tokenized_d ""
+        forvalues i = 1/`len' {
+            local tokenized_d "`tokenized_d' tokenized_d`i'"
+        }
+    }
+    if "`nontokenized_d'" == "" {
+        local nontokenized_d ""
+        forvalues i = 1/`len' {
+            local nontokenized_d "`nontokenized_d' nontokenized_d`i'"
+        }
+    }
+
     // handle 'if' condition
     quietly marksample touse 
 
