@@ -38,6 +38,11 @@ gen year = year(date)
 replace year = 2024 if date < date("2025-05-30", "YMD")
 sum day
 gen day_sdid = day - r(min) + 1
+
+gen log_total_dollar_m = log(total_dollar_m)
+gen log_total_n_trades_m = log(total_n_trades_m)
+gen log_total_vol_m = log(total_vol_m)
+
 unab expanded : `target_varlist'
 dis "`expanded'"
 
@@ -87,7 +92,7 @@ forvalues i = 1/`n' {
         local lastday_`year' = r(max)
         
         // only days within the window are assigned relative day
-        quietly replace rele_day = day - `lastday_`year'' + 1 if inrange(day - `lastday_`year'', -`w1', `w2')
+        quietly replace rele_day = day - `lastday_`year'' if inrange(day - `lastday_`year'', -`w1', `w2')
     }
     replace rele_day = . if inrange(treated_day - `lastday_2025_fixed', -`w1', `w2')
 
@@ -115,14 +120,20 @@ forvalues i = 1/`n' {
 
 		
         // DiD parallel trend: coef = (2025 token -2025 nontoken)
-		sdid_alpha `regressor' tic_num day_sdid token_post_`label'_2024 if rele_day!=. & year==2024, vce(placebo) reps(100) seed(2026) graph
-		graph export "`output_file_path'/2024-`label'-`regressor'-`treated_date_var'-`w1'_`w2'-sdid.pdf", replace
+		sdid_mod `regressor' tic_num rele_day token_post_`label'_2024 if rele_day!=. & year==2024, ///
+            vce(placebo) reps(100) seed(2026) graph g2_opt(title("`regressor'")) ///
+            control_legend("non-tokenized") treated_legend("tokenized") alpha(30)
 
-        sdid_alpha `regressor' tic_num day_sdid token_post_`label'_2025 if rele_day!=. & year==2025, vce(placebo) reps(100) seed(2026) graph
+		graph export "`output_file_path'/2024-`label'-`regressor'-`treated_date_var'-`w1'_`w2'-sdid.pdf", replace
+        
+        sdid_mod `regressor' tic_num rele_day token_post_`label'_2025 if rele_day!=. & year==2025, ///
+            vce(placebo) reps(100) seed(2026) graph g2_opt(title("`regressor'")) ///
+            control_legend("non-tokenized") treated_legend("tokenized")
 		graph export "`output_file_path'/2025-`label'-`regressor'-`treated_date_var'-`w1'_`w2'-sdid.pdf", replace
 		graph drop *
+        
         restore
-
+        
     }
     drop tokenized_`i' - non_post_`label'_2025
 }
