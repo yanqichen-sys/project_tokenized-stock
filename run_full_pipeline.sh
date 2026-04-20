@@ -324,3 +324,75 @@ stata //e "stata/before_holiday_sdid.do" \
     "2024-09-02" \
     "2025-09-01" \
     "LaborDay"
+
+
+
+echo "--------------------------stacking_prep for weekday analysis--------------------------"
+echo "ondo:"
+stata //e "stata/stacking_prep_weekday.do" \
+    "." \
+    "stacking_prep-deploy_date_ondo-Fri.log" \
+    "data/cleaned/taq_rbh_ondo_xst.dta" \
+    "data/cleaned/stacked_deploy_ondo_5_5-Fri.dta" \
+    "all" \
+    "deploy_date_ondo" \
+    5 5 \
+    "Fri"
+
+echo "xstock:"
+stata //e "stata/stacking_prep_weekday.do" \
+    "." \
+    "stacking_prep-deploy_date_xstock-Fri.log" \
+    "data/cleaned/taq_rbh_ondo_xst.dta" \
+    "data/cleaned/stacked_mint_xst_5_5-Fri.dta" \
+    "all" \
+    "mint_date_xst" \
+    5 5 \
+    "Fri"
+
+echo "robinhood:"
+stata //e "stata/stacking_prep_weekday.do" \
+    "." \
+    "stacking_prep-deploy_date_rbh-Fri.log" \
+    "data/cleaned/taq_rbh_ondo_xst.dta" \
+    "data/cleaned/stacked_deploy_rbh_5_5-Fri.dta" \
+    "all" \
+    "deploy_date_rbh" \
+    5 5 \
+    "Fri"
+
+
+
+echo "--------------------------stacked DID for weekday ananlysis--------------------------"
+echo "ondo:"
+stata //e do "stata/stacked_DID_analysis_weekday.do" \
+    "." \
+    "DID_deploy_date_ondo-Fri.log" \
+    "data/cleaned/stacked_deploy_ondo_5_5-Fri.dta" \
+    "results/stacked_deploy_ondo_5_5-Fri" \
+    "tr_seqnum_close effectivespread_dollar_dw dollarrealizedspread_lr_dw quotedspread_dollar_tw bestofrdepth_dollar_tw bestbiddepth_dollar_tw total_n_trades_m total_vol_m quotedspread_percent_tw bestbiddepth_share_tw bestofrdepth_share_tw dollarpriceimpact_lr_sw percentpriceimpact_lr_sw percentrealizedspread_lr_sw" \
+    "deploy_date_ondo" \
+    5 5 \
+    "Fri"
+
+echo "robinhood:"
+stata //e do "stata/stacked_DID_analysis_weekday.do" \
+    "." \
+    "DID_deploy_date_rbh-Fri.log" \
+    "data/cleaned/stacked_deploy_rbh_5_5-Fri.dta" \
+    "results/stacked_deploy_rbh_5_5-Fri" \
+    "tr_seqnum_close effectivespread_dollar_dw dollarrealizedspread_lr_dw quotedspread_dollar_tw bestofrdepth_dollar_tw bestbiddepth_dollar_tw total_n_trades_m total_vol_m quotedspread_percent_tw bestbiddepth_share_tw bestofrdepth_share_tw dollarpriceimpact_lr_sw percentpriceimpact_lr_sw percentrealizedspread_lr_sw" \
+    "deploy_date_rbh" \
+    5 5 \
+    "Fri"
+
+echo "xstock:"
+stata //e do "stata/stacked_DID_analysis_weekday.do" \
+    "." \
+    "DID_mint_date_xst_-Fri.log" \
+    "data/cleaned/stacked_mint_xst_5_5-Fri.dta" \
+    "results/stacked_mint_xst_5_5-Fri" \
+    "tr_seqnum_close effectivespread_dollar_dw dollarrealizedspread_lr_dw quotedspread_dollar_tw bestofrdepth_dollar_tw bestbiddepth_dollar_tw total_n_trades_m total_vol_m quotedspread_percent_tw bestbiddepth_share_tw bestofrdepth_share_tw dollarpriceimpact_lr_sw percentpriceimpact_lr_sw percentrealizedspread_lr_sw" \
+    "mint_date_xst" \
+    5 5 \
+    "Fri"
