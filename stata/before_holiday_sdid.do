@@ -120,16 +120,17 @@ forvalues i = 1/`n' {
 
 		
         // DiD parallel trend: coef = (2025 token -2025 nontoken)
-		sdid_mod `regressor' tic_num rele_day token_post_`label'_2024 if rele_day!=. & year==2024, ///
-            vce(placebo) reps(100) seed(2026) graph g2_opt(title("`regressor'")) ///
-            control_legend("non-tokenized") treated_legend("tokenized") alpha(30)
+		sdid_mod_ci `regressand' tic_num rele_day token_post_`label'_2024 if rele_day!=. & year==2024, ///
+            vce(placebo) max_iter(1e6) zeta_lambda(1e-6) reps(3) seed(2026) graph g2_opt(title("`regressand'-2024")) ///
+            control_legend("non-tokenized") treated_legend("tokenized") alpha(30) xline(0.5) ci_reps(100) ci_level(95)
+        graph export "`output_file_path'/2024-`label'-`regressand'-`treated_date_var'-`w1'_`w2'-sdid.pdf", replace
+    
 
-		graph export "`output_file_path'/2024-`label'-`regressor'-`treated_date_var'-`w1'_`w2'-sdid.pdf", replace
+        sdid_mod_ci `regressand' tic_num rele_day token_post_`label'_2025 if rele_day!=. & year==2025, ///
+            vce(placebo) max_iter(1e6) zeta_lambda(1e-6) reps(3) seed(2026) graph g2_opt(title("`regressand'-2025")) ///
+            control_legend("non-tokenized") treated_legend("tokenized") alpha(30) xline(0.5) ci_reps(100) ci_level(95)
+        graph export "`output_file_path'/2025-`label'-`regressand'-`treated_date_var'-`w1'_`w2'-sdid.pdf", replaceessor'")) ///
         
-        sdid_mod `regressor' tic_num rele_day token_post_`label'_2025 if rele_day!=. & year==2025, ///
-            vce(placebo) reps(100) seed(2026) graph g2_opt(title("`regressor'")) ///
-            control_legend("non-tokenized") treated_legend("tokenized")
-		graph export "`output_file_path'/2025-`label'-`regressor'-`treated_date_var'-`w1'_`w2'-sdid.pdf", replace
 		graph drop *
         
         restore
