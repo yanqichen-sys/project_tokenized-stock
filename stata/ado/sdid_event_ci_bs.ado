@@ -90,21 +90,26 @@ dis as text ""
 dis as text "sdid_event_ci_bs: Step 1 - Running main SDID estimation..."
 dis as text ""
 
-* Build sdid_mod options
-local sdid_opts "vce(noinference)"
-if `"`covariates'"' != ""      local sdid_opts `"`sdid_opts' covariates(`covariates')"'
-if `zeta_lambda' != 1e-6       local sdid_opts `"`sdid_opts' zeta_lambda(`zeta_lambda')"'
-if `zeta_omega' != 1e-6        local sdid_opts `"`sdid_opts' zeta_omega(`zeta_omega')"'
-if `min_dec' != 1e-5           local sdid_opts `"`sdid_opts' min_dec(`min_dec')"'
-if `max_iter' != 1e4           local sdid_opts `"`sdid_opts' max_iter(`max_iter')"'
-if `"`unstandardized'"' != ""  local sdid_opts `"`sdid_opts' unstandardized"'
-if `"`method'"' != ""          local sdid_opts `"`sdid_opts' method(`method')"'
-if `xline' != -0.5             local sdid_opts `"`sdid_opts' xline(`xline')"'
-if `alpha' != 30               local sdid_opts `"`sdid_opts' alpha(`alpha')"'
-local sdid_opts `"`sdid_opts' graph"'
+* Build pure estimation options (perfectly aligned for both main and bootstrap)
+    local bs_opts "vce(noinference)"
+    if `"`covariates'"' != ""      local bs_opts `"`bs_opts' covariates(`covariates')"'
+    if `zeta_lambda' != 1e-6       local bs_opts `"`bs_opts' zeta_lambda(`zeta_lambda')"'
+    if `zeta_omega' != 1e-6        local bs_opts `"`bs_opts' zeta_omega(`zeta_omega')"'
+    if `min_dec' != 1e-5           local bs_opts `"`bs_opts' min_dec(`min_dec')"'
+    if `max_iter' != 1e4           local bs_opts `"`bs_opts' max_iter(`max_iter')"'
+    if `"`unstandardized'"' != ""  local bs_opts `"`bs_opts' unstandardized"'
+    if `"`method'"' != ""          local bs_opts `"`bs_opts' method(`method')"'
 
-* Run main estimation
-sdid_mod `varlist' `if' `in', `sdid_opts'
+    * Build graphical options for the single main estimation only
+    local main_opts "`bs_opts' graph"
+    if `xline' != -0.5             local main_opts `"`main_opts' xline(`xline')"'
+    if `alpha' != 30               local main_opts `"`main_opts' alpha(`alpha')"'
+    if "`g1on'" != ""              local main_opts `"`main_opts' g1on"'
+    if `"`g1_opt'"' != ""          local main_opts `"`main_opts' g1_opt(`g1_opt')"'
+    if `"`g2_opt'"' != ""          local main_opts `"`main_opts' g2_opt(`g2_opt')"'
+
+    * Run main estimation
+    sdid_mod `varlist' `if' `in', `main_opts'
 
 * Store main results
 matrix main_lambda = e(lambda)
@@ -197,18 +202,20 @@ while `b' <= `B' {
     local r2 = r(N)
     
     if (`r1' == 0 | `r2' == 0) {
-        * Discard and retry (all treated or all control)
-        display in smcl "x" _continue
-        continue
+        display as text ""
+        display as text "Warning: Bootstrap iteration `b' failed! The resample lacks either treated or control units."
+        display as text "Exiting ado gracefully without error."
+        qui use `bs_origdata', clear
+        exit 0
     }
     
     * Run sdid_mod on bootstrapped data using the new cluster ID
+    * Run sdid_mod on bootstrapped data using the new cluster ID
+
+    * for q2: 
+    * original: zeta=1e-6 instead of (yNtr*yTpost)^(1/4) --> failure --> selection issue
     local rc = 0
-    cap noisily qui sdid_mod `depvar' `bsID' `timevar' `treatvar', ///
-        vce(noinference) graph ///
-        zeta_lambda(`zeta_lambda') zeta_omega(`zeta_omega') ///
-        min_dec(`min_dec') max_iter(`max_iter') ///
-        xline(`xline') alpha(`alpha')
+    cap noisily qui sdid_mod `depvar' `bsID' `timevar' `treatvar', `bs_opts'
     local rc = _rc
     
     if `rc' == 0 {
@@ -216,25 +223,32 @@ while `b' <= `B' {
         matrix b_lambda = e(lambda)
         matrix b_series = e(series)
         matrix b_diff   = e(difference)
-        
+
+        * q2:
+        * re-calculate pre-periods -> inconsistency
         local b_T = rowsof(b_series)
         local b_Tdiff = rowsof(b_diff)
         
-        * Determine pre-treatment periods for this bootstrap
-        local b_Tpre = 0
-        forval t = 1/`b_T' {
-            local lv = b_lambda[`t', 1]
-            if `lv' != . {
-                local b_Tpre = `b_Tpre' + 1
+        * Calculate bootstrapped baseline using FIXED global pre-period (`T_pre`)
+        * Calculate bootstrapped baseline using FIXED global pre-period (`T_pre`)
+        if `T_pre' > 0 & `b_Tdiff' == `T_diff' {
+            matrix b_lam_pre = b_lambda[1..`T_pre', 1]
+            
+            * Re-normalize lambda weights in the fixed window to mathematically guarantee they sum to 1
+            * (Using native Stata matrix algebra to avoid Mata parsing errors in loops)
+            matrix sum_vec = J(1, `T_pre', 1)
+            matrix sum_mat = sum_vec * b_lam_pre
+            local lam_sum = sum_mat[1,1]
+            
+            if `lam_sum' > 0 {
+                matrix b_lam_pre = b_lam_pre / `lam_sum'
             }
-        }
-        if `b_Tpre' == 0 local b_Tpre = `b_T' - 1
-        
-        * Calculate bootstrapped baseline
-        if `b_Tpre' > 0 & `b_Tdiff' == `T_diff' {
-            matrix b_lam_pre = b_lambda[1..`b_Tpre', 1]
-            matrix b_yco_pre = b_series[1..`b_Tpre', 2]
-            matrix b_ytr_pre = b_series[1..`b_Tpre', 3]
+            else {
+                matrix b_lam_pre = J(`T_pre', 1, 1/`T_pre')
+            }
+            
+            matrix b_yco_pre = b_series[1..`T_pre', 2]
+            matrix b_ytr_pre = b_series[1..`T_pre', 3]
             matrix b_diff_pre = b_ytr_pre - b_yco_pre
             matrix b_aux = b_lam_pre' * b_diff_pre
             local b_meanpre = b_aux[1,1]
@@ -250,13 +264,19 @@ while `b' <= `B' {
             local ++b
         }
         else {
-            * Dimension mismatch, skip
-            display in smcl "x" _continue
+            display as text ""
+            display as text "Warning: Bootstrap iteration `b' failed due to time dimension mismatch in the resample."
+            display as text "Exiting ado gracefully without error."
+            qui use `bs_origdata', clear
+            exit 0
         }
     }
     else {
-        * SDID failed for this bootstrap sample, skip
-        display in smcl "x" _continue
+        display as text ""
+        display as text "Warning: Bootstrap iteration `b' failed to converge (rc = `rc')."
+        display as text "Exiting ado gracefully without error."
+        qui use `bs_origdata', clear
+        exit 0
     }
 }
 
@@ -271,18 +291,19 @@ qui use `bs_origdata', clear
 *------------------------------------------------------------------------------*
 * (6) Calculate SD and CI
 *------------------------------------------------------------------------------*
+*------------------------------------------------------------------------------*
+* (6) Calculate SD and CI
+*------------------------------------------------------------------------------*
 local ci_alpha = 1 - `ci_level'/100
 local z_crit = invnormal(1 - `ci_alpha'/2)
 
-mata {
-    sd_eq8 = J(`T_diff', 1, .)
-    for (t=1; t<=`T_diff'; t++) {
-        row = select(bs_eq8[t, .], bs_eq8[t, .] :!= .)
-        if (cols(row) > 1) sd_eq8[t] = sqrt(variance(vec(row)))
-        else sd_eq8[t] = 0
-    }
-    st_matrix("sd_eq8", sd_eq8)
+mata: sd_eq8 = J(`T_diff', 1, .)
+
+forval t = 1/`T_diff' {
+    mata: sd_eq8[`t'] = sqrt(variance(vec(bs_eq8[`t', .])))
 }
+
+mata: st_matrix("sd_eq8", sd_eq8)
 
 matrix eq8_lo = J(`T_diff', 1, .)
 matrix eq8_hi = J(`T_diff', 1, .)
