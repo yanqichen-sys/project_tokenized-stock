@@ -6,6 +6,7 @@ import time
 import logging
 import matplotlib.pyplot as plt
 import seaborn as sns
+from matplotlib.ticker import MaxNLocator
 
 def setup_logging(name):
     logger = logging.getLogger(name)
@@ -50,9 +51,22 @@ def main(argv):
     trading_days_list = []
     summary_data = []
 
-    # 定义我们要计算的测度和阈值后缀
+    # 原先的长列名
     metrics = ['turnover', 'amihud_illiquidity', 'roll_measure', 'token_volume', 
                'dollar_volume', 'tx_count', 'close_price', 'return']
+    
+    # 缩短列名的映射字典
+    name_map = {
+        'turnover': 'turnover',
+        'amihud_illiquidity': 'amihud',
+        'roll_measure': 'roll',
+        'token_volume': 'vol',
+        'dollar_volume': 'usd_vol',
+        'tx_count': 'txs',
+        'close_price': 'price',
+        'return': 'ret'
+    }
+    
     thresholds = ['80', '85', '90', '95']
 
     for file_path in csv_files:
@@ -84,30 +98,32 @@ def main(argv):
             'token_address': token_address
         }
         
-        # 统计 (3)：计算基础均值 x 和剔除影响 z = (x-y)/x*100%
+        # 统计 (3)：计算基础均值 x 和剔除影响 z = (y-x)/x*100%
         for m in metrics:
+            short_m = name_map.get(m, m)
             if m in means:
                 x = means[m]
-                row_data[f'{m}_mean'] = x
+                row_data[f'{short_m}_mean'] = x
                 
                 # 对该测度的每一种剔除阈值进行计算
                 for t in thresholds:
-                    m_t = f'{m}_{t}' # 例如：turnover_80
+                    m_t = f'{m}_{t}' # 原始文件里的列名，例如：turnover_80
                     if m_t in means:
                         y = means[m_t]
                         # 避免除以 0 导致报错
                         if pd.isna(x) or x == 0:
-                            z = np.nan
+                            row_data[f'{short_m}_{t}'] = np.nan
                         else:
-                            z = (x - y) / x * 100.0 
-                        
-                        row_data[f'{m}_impact_{t}(%)'] = z
+                            # 修改点 (1): z = (y - x) / x * 100%
+                            z = (y - x) / x * 100.0
+                            # 修改点 (2): z 保持百分号输出 (保留两位小数，转为字符串)
+                            row_data[f'{short_m}_{t}'] = f"{z:.2f}%"
                     else:
-                        row_data[f'{m}_impact_{t}(%)'] = np.nan
+                        row_data[f'{short_m}_{t}'] = np.nan
             else:
-                row_data[f'{m}_mean'] = np.nan
+                row_data[f'{short_m}_mean'] = np.nan
                 for t in thresholds:
-                    row_data[f'{m}_impact_{t}(%)'] = np.nan
+                    row_data[f'{short_m}_{t}'] = np.nan
                     
         summary_data.append(row_data)
 
@@ -118,15 +134,23 @@ def main(argv):
     logger.info(f"Number of valid tokens for summary: {len(summary_data)}")
     logger.info("=" * 50)
     
-    # ---------------- 绘制直方图 (2) ----------------
+    # ---------------- 绘制直方图 (2 & 4) ----------------
     if trading_days_list:
         logger.info(f"Plotting trading days histogram to {output_plot}...")
-        plt.figure(figsize=(10, 6))
-        sns.histplot(trading_days_list, bins=30, kde=True, color='skyblue', edgecolor='black')
+        plt.figure(figsize=(12, 6))
+        
+        # 修改点 (4): 去掉 kde=True (不画核密度曲线)
+        ax = sns.histplot(trading_days_list, bins=30, color='skyblue', edgecolor='black')
+        
         plt.title('Frequency Distribution of Trading Days Across Tokens')
         plt.xlabel('Number of Trading Days')
         plt.ylabel('Number of Tokens')
         plt.grid(axis='y', alpha=0.75)
+        
+        # 修改点 (4): 让横轴的刻度划分得更加细密 (最多画40个整数刻度)，并旋转45度防重叠
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True, nbins=40))
+        plt.xticks(rotation=45)
+        
         plt.tight_layout()
         plt.savefig(output_plot, dpi=300)
         plt.close()
@@ -136,7 +160,7 @@ def main(argv):
         logger.info(f"Exporting liquidity impact summary to {output_excel}...")
         summary_df = pd.DataFrame(summary_data)
         
-        # 可以对数据进行简单排序，例如按交易天数降序
+        # 按交易天数降序排序
         summary_df = summary_df.sort_values(by='trading_days', ascending=False)
         summary_df.to_excel(output_excel, index=False)
 
