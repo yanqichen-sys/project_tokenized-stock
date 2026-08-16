@@ -32,7 +32,6 @@ def main(argv):
     output_excel = Path(FLAGS.output_excel)
     output_plot = Path(FLAGS.output_plot)
     
-    # 确保输出目录存在
     output_excel.parent.mkdir(parents=True, exist_ok=True)
     output_plot.parent.mkdir(parents=True, exist_ok=True)
     
@@ -51,11 +50,9 @@ def main(argv):
     trading_days_list = []
     summary_data = []
 
-    # 原先的长列名
     metrics = ['turnover', 'amihud_illiquidity', 'roll_measure', 'token_volume', 
                'dollar_volume', 'tx_count', 'close_price', 'return']
     
-    # 缩短列名的映射字典
     name_map = {
         'turnover': 'turnover',
         'amihud_illiquidity': 'amihud',
@@ -78,18 +75,21 @@ def main(argv):
             
         num_days = len(df)
         
-        # 统计 (1)：记录交易天数为 0 的 token，并跳过后续计算
         if num_days == 0:
             zero_days_count += 1
             continue
             
         trading_days_list.append(num_days)
         
-        # 获取基础信息
         token_name = df['token_name'].iloc[0] if 'token_name' in df.columns else file_path.stem.split('_')[0]
         token_address = df['token_address'].iloc[0] if 'token_address' in df.columns else 'Unknown'
         
-        # 计算该 token 所有数值列的平均值
+        # 核心修正：将表示绝对规模和频次的变量中的 NaN 替换为 0
+        # 这样 df.mean() 在计算剔除后的日均交易量时，就不会漏除分母，得到正确的下降均值
+        cols_to_fill_zero = [c for c in df.columns if 'volume' in c or 'tx_count' in c or 'turnover' in c]
+        df[cols_to_fill_zero] = df[cols_to_fill_zero].fillna(0)
+        
+        # 此时再求均值，分母对齐，计算 100% 准确
         means = df.mean(numeric_only=True)
         
         row_data = {
@@ -98,25 +98,31 @@ def main(argv):
             'token_address': token_address
         }
         
-        # 统计 (3)：计算基础均值 x 和剔除影响 z = (y-x)/x*100%
+        # 计算四种口径下去除了多少百分比的 volume： 去除百分比 = (原本 - 剔除后) / 原本 * 100%
+        base_vol = means.get('token_volume', np.nan)
+        for t in thresholds:
+            t_vol = means.get(f'token_volume_{t}', np.nan)
+            if pd.notna(base_vol) and base_vol > 0 and pd.notna(t_vol):
+                pct = (-base_vol + t_vol) / base_vol * 100.0
+                row_data[f'vol_{t}'] = f"{pct:.2f}%"
+            else:
+                row_data[f'vol_{t}'] = np.nan
+        
+        # 继续计算原有的指标逻辑 (y - x)/x*100%
         for m in metrics:
             short_m = name_map.get(m, m)
             if m in means:
                 x = means[m]
                 row_data[f'{short_m}_mean'] = x
                 
-                # 对该测度的每一种剔除阈值进行计算
                 for t in thresholds:
-                    m_t = f'{m}_{t}' # 原始文件里的列名，例如：turnover_80
+                    m_t = f'{m}_{t}'
                     if m_t in means:
                         y = means[m_t]
-                        # 避免除以 0 导致报错
                         if pd.isna(x) or x == 0:
                             row_data[f'{short_m}_{t}'] = np.nan
                         else:
-                            # 修改点 (1): z = (y - x) / x * 100%
                             z = (y - x) / x * 100.0
-                            # 修改点 (2): z 保持百分号输出 (保留两位小数，转为字符串)
                             row_data[f'{short_m}_{t}'] = f"{z:.2f}%"
                     else:
                         row_data[f'{short_m}_{t}'] = np.nan
@@ -127,19 +133,16 @@ def main(argv):
                     
         summary_data.append(row_data)
 
-    # ---------------- 终端输出 (1) ----------------
     logger.info("=" * 50)
     logger.info(f"Analysis Complete. Total tokens processed: {len(csv_files)}")
     logger.info(f"Number of tokens with 0 trading days: {zero_days_count}")
     logger.info(f"Number of valid tokens for summary: {len(summary_data)}")
     logger.info("=" * 50)
     
-    # ---------------- 绘制直方图 (2 & 4) ----------------
     if trading_days_list:
         logger.info(f"Plotting trading days histogram to {output_plot}...")
         plt.figure(figsize=(12, 6))
         
-        # 修改点 (4): 去掉 kde=True (不画核密度曲线)
         ax = sns.histplot(trading_days_list, bins=30, color='skyblue', edgecolor='black')
         
         plt.title('Frequency Distribution of Trading Days Across Tokens')
@@ -147,7 +150,6 @@ def main(argv):
         plt.ylabel('Number of Tokens')
         plt.grid(axis='y', alpha=0.75)
         
-        # 修改点 (4): 让横轴的刻度划分得更加细密 (最多画40个整数刻度)，并旋转45度防重叠
         ax.xaxis.set_major_locator(MaxNLocator(integer=True, nbins=40))
         plt.xticks(rotation=45)
         
@@ -155,12 +157,10 @@ def main(argv):
         plt.savefig(output_plot, dpi=300)
         plt.close()
     
-    # ---------------- 输出到 Excel (3) ----------------
     if summary_data:
         logger.info(f"Exporting liquidity impact summary to {output_excel}...")
         summary_df = pd.DataFrame(summary_data)
         
-        # 按交易天数降序排序
         summary_df = summary_df.sort_values(by='trading_days', ascending=False)
         summary_df.to_excel(output_excel, index=False)
 
