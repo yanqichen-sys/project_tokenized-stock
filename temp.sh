@@ -131,3 +131,20 @@ python "src/token_liquidity.py" \
     --input_folder="data/cleaned/net_tx" \
     --ratio_folder="data/cleaned/net_tx/intermediary_ratio" \
     --output_folder="data/cleaned/daily_liquidity"
+
+
+# 4. 运行 analyze_liquidity.py
+# 读取 daily_liquidity 文件夹下的所有 CSV，输出统计分析结果和图表
+python "src/analyze_liquidity.py" \
+    --input_folder="data/cleaned/daily_liquidity" \
+    --output_excel="results/exclusion_impact/impact_sumarry.xlsx" \
+    --output_plot="results/exclusion_impact/trading_days_distribution.png"
+
+
+# 5. 运行 trading_frequency.py
+# 计算每个 token 在其生命周期内的交易日频率（工作日与自然日分别计算）
+python "src/trading_frequency.py" \
+    --input_folder="data/raw/processed_tx" \
+    --output_excel="results/trading_frequency/summary.xlsx" \
+    --output_plot_workdays="results/trading_frequency/trading_freq_workdays.png" \
+    --output_plot_calendardays="results/trading_frequency/trading_freq_calendardays.png"
