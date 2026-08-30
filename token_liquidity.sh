@@ -137,17 +137,66 @@ python src/merge_daysgap_liquidity.py \
 * arg 13: panel_id          - Variable name for panel data ID (individual level)
 * arg 14: time_id           - Variable name for panel data time (time level)
 
+
 stata //e "stata/stacked_did_token.do" \
     "D:/tokenized stock" \
-    "results/stackedDID_xst_ondo.log" \
+    "results/stackedDID_xst_ondo_lto_30.log" \
     "data/cleaned/daily_liquidity_daysgap.csv" \
     "data/cleaned/stacking_xst_ondo_30_30.dta" \
-    "results/stackedDID_xst_ondo_30_30" \
+    "results/stackedDID_xst_ondo_lto_30" \
     "token_volume roll_measure turnover amihud_illiquidity" \
     30 30 \
     99 \
     "first_transfer_ondo" \
     "first_transfer_sol" \
     "abs(transfer_gap) >= 30 & transfer_gap!=." \
+    "token_name" \
+    "date"
+
+stata //e "stata/stacked_did_token.do" \
+    "D:/tokenized stock" \
+    "results/stackedDID_xst_ondo_allcon_30.log" \
+    "data/cleaned/daily_liquidity_daysgap.csv" \
+    "data/cleaned/stacking_xst_ondo_30_30.dta" \
+    "results/stackedDID_xst_ondo_allcon_30" \
+    "token_volume roll_measure turnover amihud_illiquidity" \
+    30 30 \
+    99 \
+    "first_transfer_ondo" \
+    "first_transfer_sol" \
+    "abs(transfer_gap) >= 30" \
+    "token_name" \
+    "date"
+
+
+
+stata //e "stata/stacked_did_token.do" \
+    "D:/tokenized stock" \
+    "results/stackedDID_xst_ondo_lto_60.log" \
+    "data/cleaned/daily_liquidity_daysgap.csv" \
+    "data/cleaned/stacking_xst_ondo_30_30.dta" \
+    "results/stackedDID_xst_ondo_lto_60" \
+    "token_volume roll_measure turnover amihud_illiquidity" \
+    30 30 \
+    99 \
+    "first_transfer_ondo" \
+    "first_transfer_sol" \
+    "abs(transfer_gap) >= 60 & transfer_gap!=." \
+    "token_name" \
+    "date"
+
+
+stata //e "stata/stacked_did_token.do" \
+    "D:/tokenized stock" \
+    "results/stackedDID_xst_ondo_allcon_60.log" \
+    "data/cleaned/daily_liquidity_daysgap.csv" \
+    "data/cleaned/stacking_xst_ondo_30_30.dta" \
+    "results/stackedDID_xst_ondo_allcon_60" \
+    "token_volume roll_measure turnover amihud_illiquidity" \
+    30 30 \
+    99 \
+    "first_transfer_ondo" \
+    "first_transfer_sol" \
+    "abs(transfer_gap) >= 60" \
     "token_name" \
     "date"
