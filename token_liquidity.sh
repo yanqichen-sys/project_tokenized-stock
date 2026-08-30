@@ -1,4 +1,9 @@
+#!/bin/bash
+stata() {
+    "/c/Program Files/StataNow19/StataMP-64.exe" "$@"
+}
 
+source "/d/tokenized stock/.venv/Scripts/activate"
 
 python "src/tx_stats.py" \
     --input_excel="data/raw/processed_tx/AAPLx_processed.xlsx" \
